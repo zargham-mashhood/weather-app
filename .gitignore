@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# Build output
+frontend/dist/
+
+# Runtime database (created automatically on first run)
+backend/weather-app.db
+
+# Logs / OS files
+*.log
+.DS_Store
