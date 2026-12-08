@@ -1,0 +1,108 @@
+/* Simple responsive styling — desktop, tablet and phone. */
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: #eef4f8;
+  color: #1c2733;
+}
+
+.app { max-width: 960px; margin: 0 auto; padding: 16px; }
+
+.header { text-align: center; margin: 8px 0 20px; }
+.header h1 { margin: 0; font-size: 2rem; }
+.byline { color: #4a5a68; margin: 6px 0 0; }
+
+.card {
+  background: #fff;
+  border: 1px solid #d8e2ea;
+  border-radius: 12px;
+  padding: 18px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+.card h2 { margin-top: 0; }
+.card h3 { margin-bottom: 8px; }
+
+.hint, .muted { color: #5b6b7a; font-size: 0.92rem; }
+code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; }
+
+.alert { border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+.alert.error { background: #fdecea; border: 1px solid #f5c6c2; color: #7a1f1a; }
+.alert.ok { background: #e6f4ea; border: 1px solid #a8d5b5; color: #1d5c2e; }
+
+.search-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.search-row input { flex: 1 1 260px; }
+
+input, button, .btn {
+  font-size: 1rem;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #c3cfd8;
+}
+input:focus { outline: 2px solid #2f7fd0; border-color: #2f7fd0; }
+
+button, .btn {
+  background: #2f7fd0;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+}
+button:hover, .btn:hover { background: #2568ab; }
+button:disabled { opacity: 0.6; cursor: wait; }
+button.secondary { background: #5b6b7a; }
+button.secondary:hover { background: #48565f; }
+button.danger { background: #c0392b; }
+button.danger:hover { background: #a93226; }
+
+.suggestions { list-style: none; margin: 8px 0 0; padding: 0; border: 1px solid #d8e2ea; border-radius: 8px; overflow: hidden; }
+.suggestions li + li { border-top: 1px solid #e8eef2; }
+.suggestions button { display: block; width: 100%; text-align: left; background: #fff; color: #1c2733; border: none; border-radius: 0; }
+.suggestions button:hover { background: #eef4f8; }
+
+.current { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.big-icon { font-size: 4rem; }
+.big-temp { font-size: 2.6rem; font-weight: 700; line-height: 1; }
+.facts { display: grid; gap: 4px; }
+
+.forecast { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.day { background: #f2f7fa; border: 1px solid #dde7ee; border-radius: 10px; padding: 10px; text-align: center; }
+.day-name { font-weight: 700; }
+.day-date { font-size: 0.85rem; color: #5b6b7a; }
+.day-icon { font-size: 1.8rem; margin: 6px 0; }
+
+.country-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px 16px; margin: 10px 0; }
+.map { width: 100%; height: 300px; border: 1px solid #d8e2ea; border-radius: 10px; margin-top: 10px; }
+
+.record-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+.record-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.record-form input { min-width: 150px; }
+
+.export-row { display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+
+.records { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.records th, .records td { border-bottom: 1px solid #e2e9ee; padding: 8px 6px; text-align: left; }
+.records th { background: #f2f7fa; }
+.records .actions { white-space: nowrap; }
+.records .actions button { padding: 6px 9px; font-size: 0.85rem; margin-right: 4px; }
+
+.about p { line-height: 1.55; }
+.footer { text-align: center; color: #5b6b7a; font-size: 0.85rem; padding: 10px 0 20px; }
+
+/* Tablet: 3 forecast columns */
+@media (max-width: 760px) {
+  .forecast { grid-template-columns: repeat(3, 1fr); }
+  .records { display: block; overflow-x: auto; }
+}
+
+/* Phone: 2 forecast columns, stacked search */
+@media (max-width: 480px) {
+  .forecast { grid-template-columns: repeat(2, 1fr); }
+  .header h1 { font-size: 1.6rem; }
+  .big-temp { font-size: 2.1rem; }
+  .search-row button { flex: 1 1 100%; }
+}
