@@ -1,1 +1,20 @@
-{"dependencies":{"react":"^18.3.1","react-dom":"^18.3.1"},"description":"Frontend for the PM Accelerator technical assessment weather app: React (Vite) UI that talks to the Express backend in ../backend.","devDependencies":{"@vitejs/plugin-react":"^4.3.4","vite":"^5.4.11"},"name":"weather-app-frontend","private":true,"scripts":{"build":"vite build","dev":"vite","preview":"vite preview"},"version":"1.0.0"}
+{
+  "name": "weather-app-client",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "lucide-react": "^0.383.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.0"
+  }
+}
