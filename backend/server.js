@@ -145,6 +145,47 @@ async function fetchRangeTemps(lat, lon, from, to) {
   const code = Number(Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0]);
   return { avg: round1(avg), min: round1(min), max: round1(max), code, days: days.length };
 }
+
+// Daily rows for a date range, for the UI v2 forecast view. Past dates come
+// from the Archive API, today/future dates (max 16 days ahead) from the
+// Forecast API; a mixed range merges both. Returns
+// [{ date, tempMax, tempMin, mean, weatherCode, rainChance }] (rainChance is
+// null for archive days — the Archive API has no precipitation probability).
+async function fetchRangeDaily(lat, lon, from, to) {
+  const today = todayStr();
+  if (to < today) {
+    const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${from}&end_date=${to}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,weathercode&timezone=auto`;
+    const data = await fetchJson(url);
+    return (data.daily?.time || []).map((date, i) => ({
+      date,
+      tempMax: data.daily.temperature_2m_max[i],
+      tempMin: data.daily.temperature_2m_min[i],
+      mean: data.daily.temperature_2m_mean[i],
+      weatherCode: data.daily.weathercode[i],
+      rainChance: null,
+    }));
+  }
+  if (from >= today) {
+    if (daysBetween(today, from) > 16) {
+      throw new Error('Forecast data is only available up to 16 days ahead. Please pick a closer date range.');
+    }
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&start_date=${from}&end_date=${to}&daily=temperature_2m_mean,temperature_2m_max,temperature_2m_min,weathercode,precipitation_probability_max&timezone=auto`;
+    const data = await fetchJson(url);
+    return (data.daily?.time || []).map((date, i) => ({
+      date,
+      tempMax: data.daily.temperature_2m_max[i],
+      tempMin: data.daily.temperature_2m_min[i],
+      mean: data.daily.temperature_2m_mean[i],
+      weatherCode: data.daily.weathercode[i],
+      rainChance: data.daily.precipitation_probability_max?.[i] ?? null,
+    }));
+  }
+  const yesterday = new Date(Date.parse(today + 'T00:00:00Z') - 86400000).toISOString().slice(0, 10);
+  const past = await fetchRangeDaily(lat, lon, from, yesterday);
+  const future = await fetchRangeDaily(lat, lon, today, to);
+  return [...past, ...future];
+}
+
 function round1(n) {
   return Math.round(n * 10) / 10;
 }
@@ -189,16 +230,18 @@ app.get('/api/weather', async (req, res) => {
   }
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
-      `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m` +
-      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max` +
+      `&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,is_day,surface_pressure,wind_speed_10m,wind_direction_10m` +
+      `&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max` +
       `&timezone=auto&forecast_days=5`;
     const data = await fetchJson(url);
     const days = data.daily.time.map((date, i) => ({
       date,
       ...describeCode(data.daily.weather_code[i]),
+      weatherCode: data.daily.weather_code[i],
       tempMax: data.daily.temperature_2m_max[i],
       tempMin: data.daily.temperature_2m_min[i],
       precipChance: data.daily.precipitation_probability_max?.[i] ?? null,
+      rainChance: data.daily.precipitation_probability_max?.[i] ?? null,
     }));
     res.json({
       latitude: data.latitude,
@@ -211,12 +254,70 @@ app.get('/api/weather', async (req, res) => {
         humidity: data.current.relative_humidity_2m,
         windSpeed: data.current.wind_speed_10m,
         windDirection: data.current.wind_direction_10m,
+        weatherCode: data.current.weather_code,
+        isDay: data.current.is_day === 1,
+        pressure: data.current.surface_pressure ?? null,
+        uvIndex: data.daily.uv_index_max?.[0] ?? null,
+        visibility: null,
         ...describeCode(data.current.weather_code),
       },
       forecast: days,
     });
   } catch (e) {
     res.status(502).json({ error: 'Weather service is unavailable right now. Please try again.' });
+  }
+});
+
+// Reverse geocoding for "Use my location" — GET /api/reverse?lat=..&lon=..
+// Nominatim turns coordinates into a place; shape matches /api/geocode rows.
+app.get('/api/reverse', async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return res.status(400).json({ error: 'Valid latitude (-90..90) and longitude (-180..180) are required.' });
+  }
+  try {
+    const nom = await fetchJson(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`,
+      { 'Accept-Language': 'en' }
+    );
+    const a = nom.address || {};
+    const name = a.city || a.town || a.village || a.county || a.state || 'My location';
+    res.json({
+      place: {
+        name,
+        displayName: [name, a.state, a.country].filter(Boolean).join(', '),
+        country: a.country || '',
+        admin: a.state || '',
+        countryCode: (a.country_code || '').toUpperCase(),
+        latitude: lat,
+        longitude: lon,
+      },
+    });
+  } catch (e) {
+    res.status(502).json({ error: 'Could not work out the place for these coordinates right now. Please try again.' });
+  }
+});
+
+// Forecast for a chosen date range — GET /api/forecast?lat=..&lon=..&start=..&end=..
+app.get('/api/forecast', async (req, res) => {
+  const lat = Number(req.query.lat);
+  const lon = Number(req.query.lon);
+  const { start, end } = req.query;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+    return res.status(400).json({ error: 'Valid latitude (-90..90) and longitude (-180..180) are required.' });
+  }
+  if (!start || !isValidDate(start) || !end || !isValidDate(end)) {
+    return res.status(400).json({ error: 'Start and end dates are required (YYYY-MM-DD).' });
+  }
+  if (start > end) return res.status(400).json({ error: 'Start date must be on or before the end date.' });
+  if (daysBetween(start, end) > 30) return res.status(400).json({ error: 'Date range is too long — maximum 30 days.' });
+  try {
+    const daily = await fetchRangeDaily(lat, lon, start, end);
+    res.json({ daily });
+  } catch (e) {
+    if (e.message.includes('16 days ahead')) return res.status(400).json({ error: e.message });
+    res.status(502).json({ error: 'Forecast is unavailable right now. Please try again.' });
   }
 });
 
